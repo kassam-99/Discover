@@ -109,7 +109,9 @@ from Discover import Discover
 
 d = Discover()
 d.GetNetworkData(PrintDetails=True)
-d.ARP_DiscoverHosts(maxHostgroup=10, verbose=True, save_to_file=True)
+# maxHostgroup is the number of ARP scan rounds to run; the scan also stops
+# early once a round discovers no new hosts.
+d.ARP_DiscoverHosts(maxHostgroup=3, verbose=True, save_to_file=True)
 ```
 
 ## Files

@@ -96,9 +96,17 @@ class Discover:
             with open(csv_file, 'r') as file:
                 reader = csv.DictReader(file)
                 for row in reader:
-                    mac_prefix = row.get('Assignment')[:4].upper() 
+                    # Key on the full assignment prefix (its natural length:
+                    # 6 hex for MA-L, 7 for MA-M, 9 for MA-S/IAB). Truncating
+                    # to 4 hex collided distinct OUIs onto one key. Guard each
+                    # row so a single malformed line doesn't discard the whole
+                    # offline database.
+                    assignment = row.get('Assignment')
                     vendor = row.get('Organization Name')
-                    if mac_prefix and vendor:
+                    if not assignment or not vendor:
+                        continue
+                    mac_prefix = assignment.strip().upper()
+                    if mac_prefix:
                         mac_vendor_data[mac_prefix] = vendor
             return mac_vendor_data
         except Exception as e:
@@ -111,9 +119,18 @@ class Discover:
         This function retrieves the vendor information for a given MAC address.
         """
         try:
-            test = macaddress
-            mac_prefix = test[:8].replace(':', '').upper()[:4]
-            vendor = self.mac_vendor_data.get(mac_prefix)
+            normalized = macaddress.replace(':', '').replace('-', '').upper()
+            # Match the longest registry prefix first (MA-S/IAB=9, MA-M=7,
+            # MA-L=6 hex), falling back to shorter widths only if no exact
+            # match exists. This avoids the 16-bit truncation collisions.
+            vendor = None
+            for prefix_len in (9, 7, 6):
+                candidate = normalized[:prefix_len]
+                if len(candidate) < prefix_len:
+                    continue
+                vendor = self.mac_vendor_data.get(candidate)
+                if vendor is not None:
+                    break
             if vendor is not None:
                 return vendor + " from MAC.csv"
             else:
@@ -238,6 +255,7 @@ class Discover:
             
                 self.Reporter.CSV_GenerateReport(Data=NetworkList)
                 self.Reporter.TXT_GenerateReport(Data=NetworkList)
+                self.Reporter.JSON_GenerateReport(Data=NetworkList)
             
             self.NetworkIP_CiderIPv4 = Network_AddressCiderIPv4 
             self.NetworkIP = network_IPv4 
@@ -277,12 +295,20 @@ class Discover:
             print("[>] ARP - Scanning network for active hosts...\n")
             arp_request = scapy.ARP(pdst=f"{self.NetworkIP_CiderIPv4}")
             broadcast = scapy.Ether(dst="ff:ff:ff:ff:ff:ff")
+            # maxHostgroup bounds the number of ARP scan rounds (passes), not
+            # the number of hosts. The old code looped until IPorder reached
+            # maxHostgroup, but on a subnet with fewer active hosts every
+            # subsequent round only returns already-seen duplicates, so IPorder
+            # never advanced and the loop spun forever. Bound by passes and
+            # stop early once a round discovers no new hosts. IPorder is now
+            # purely a display/record counter.
             IPorder = 1
 
-            while IPorder <= maxHostgroup:
+            for _ in range(max(1, maxHostgroup)):
                 request_broadcast = broadcast / arp_request
                 answered_packets, _ = scapy.srp(request_broadcast, timeout=1, verbose=False)
 
+                new_hosts_this_round = 0
                 for sent_packet, received_packet in answered_packets:
                     if received_packet:
                         duplicate_found = False
@@ -306,18 +332,23 @@ class Discover:
                             self.DiscoveredData.append(self.HostData)
                             if verbose == True:
                                 print(f"[{IPorder}] {timestamp}\n[-] {received_packet.psrc}\n[-] {received_packet.hwsrc}\n[-] {vendor_info}\n")
-                            
+
                             IPorder += 1
-                            if IPorder > maxHostgroup:
-                                break
-                            
+                            new_hosts_this_round += 1
+
+                # Nothing new this round -> the subnet is exhausted; stop early
+                # instead of sleeping through the remaining passes.
+                if new_hosts_this_round == 0:
+                    break
+
                 time.sleep(self.WaitingTime)
-            
+
             print("[$] Done!, scanning using ARP method")
             
             if save_to_file == True:
                 self.Reporter.CSV_GenerateReport(Data=self.DiscoveredData)
                 self.Reporter.TXT_GenerateReport(Data=self.DiscoveredData)
+                self.Reporter.JSON_GenerateReport(Data=self.DiscoveredData)
 
             if mapping == True:
                 self.NetworkMapper()
@@ -371,6 +402,7 @@ class Discover:
             if save_to_file == True:
                 self.Reporter.CSV_GenerateReport(Data=self.DiscoveredData)
                 self.Reporter.TXT_GenerateReport(Data=self.DiscoveredData)
+                self.Reporter.JSON_GenerateReport(Data=self.DiscoveredData)
 
             if mapping == True:
                 self.NetworkMapper()
@@ -424,6 +456,7 @@ class Discover:
             if save_to_file == True:
                 self.Reporter.CSV_GenerateReport(Data=self.DiscoveredData)
                 self.Reporter.TXT_GenerateReport(Data=self.DiscoveredData)
+                self.Reporter.JSON_GenerateReport(Data=self.DiscoveredData)
             
             if mapping == True:
                 self.NetworkMapper()
