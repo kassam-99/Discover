@@ -11,6 +11,36 @@ menu.
 > have explicit written permission to test. Unauthorized scanning may be illegal
 > in your jurisdiction. You are solely responsible for how you use it.
 
+<!-- Screenshot slot: drop a demo capture in docs/screenshots/ and uncomment below. -->
+<!-- ![Discover in action](docs/screenshots/demo.png) -->
+
+## Architecture
+
+The interactive menu engine dispatches to the discovery and diagnostic
+functions; results are collected and handed to the report generator, which can
+emit CSV, TXT, or JSON.
+
+```mermaid
+flowchart TD
+    User([User]) --> Menu["EngineDisover<br/>menu engine"]
+
+    Menu --> ARP["ARP / ICMP<br/>host discovery"]
+    Menu --> Trace["Traceroute"]
+    Menu --> DNS["DNS lookup"]
+    Menu --> FP["OS fingerprinting"]
+    Menu --> MAC["MAC ops<br/>change / revert"]
+    Menu --> Map["Network mapping<br/>networkx / matplotlib"]
+
+    ARP --> RG["ReportGenerator"]
+    Trace --> RG
+    DNS --> RG
+    FP --> RG
+    MAC --> RG
+    Map --> RG
+
+    RG --> Out["CSV / TXT / JSON<br/>reports"]
+```
+
 ## Features
 
 1. **Network data retrieval** — private/public IPv4, subnet mask, CIDR,
@@ -50,7 +80,7 @@ and changing a MAC address require **root/administrator privileges**. Run with
 `sudo` when using those features:
 
 ```bash
-sudo python Discover.py
+sudo python3 Discover.py
 ```
 
 Network data retrieval, DNS lookup, and ICMP host checks generally work without
@@ -61,7 +91,7 @@ elevated privileges.
 Run the interactive menu:
 
 ```bash
-python Discover.py
+python3 Discover.py
 ```
 
 You will be presented with a top-level menu (Discover / Help / Exit). Selecting
