@@ -1,0 +1,36 @@
+# VCS
+.git
+.gitignore
+
+# Python caches / build artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Editors
+.vscode/
+.idea/
+
+# Generated reports / logs
+Report*.csv
+Report*.txt
+Report*.json
+*.log
+
+# Docs / screenshots (not needed at runtime)
+docs/
+
+# Node (in case tooling is added)
+node_modules/
+
+# Docker
+Dockerfile
+.dockerignore

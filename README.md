@@ -124,6 +124,52 @@ d.ARP_DiscoverHosts(maxHostgroup=3, verbose=True, save_to_file=True)
 | `Discover.txt`       | Long-form help / method reference.                  |
 | `requirements.txt`   | Third-party dependencies.                           |
 
+## Running with Docker
+
+A `Dockerfile` is provided so the tool's dependencies (`scapy`, `netifaces`,
+`matplotlib`, `networkx`, `requests`) and the system packages it shells out to
+(`ping`, `ip`, `ifconfig`, `libpcap`) come pre-installed and reproducible.
+
+> **Docker here is for reproducible dependencies, not isolation.** Discover
+> needs to see and probe the host network, so it must run with host networking
+> and raw-socket capabilities. That intentionally removes the network isolation
+> a container would normally give you. The **authorized-use notice above still
+> applies**: only run this against networks and hosts you own or are explicitly
+> authorized to assess.
+
+### Build
+
+```bash
+docker build -t discover .
+```
+
+### Run
+
+Because the tool performs ARP/ICMP/TCP probing and can change an interface's
+MAC address, the container needs host networking plus the `NET_RAW` and
+`NET_ADMIN` capabilities:
+
+```bash
+docker run --rm -it \
+  --net=host \
+  --cap-add=NET_RAW \
+  --cap-add=NET_ADMIN \
+  -v "$(pwd)/reports:/data" \
+  discover
+```
+
+- `--net=host` gives the container visibility of the real network interfaces
+  (without it, scapy would only see the container's virtual interface).
+- `--cap-add=NET_RAW` / `--cap-add=NET_ADMIN` allow raw packet crafting and
+  MAC-address changes without running the whole container as root — the image
+  runs as a non-root `appuser` by default.
+- `-it` keeps the interactive menu usable.
+- `-v "$(pwd)/reports:/data"` persists generated CSV/TXT/JSON reports to a
+  `reports/` directory on the host; the container's working directory is `/data`.
+
+The bundled `MAC.CSV` and `Discover.txt` are baked into the image at `/app`, so
+the tool works from any working directory.
+
 ## Contributing
 
 Contributions, bug reports, and feature requests are welcome. Fork the
