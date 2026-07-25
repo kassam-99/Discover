@@ -1,12 +1,11 @@
 import datetime
 import random
 import subprocess
+import sys
 import uuid
-from matplotlib import pyplot as plt
 import requests
 import time
 import csv
-import requests
 import os
 import socket
 import struct
@@ -16,6 +15,10 @@ import ipaddress
 import networkx as nx
 import matplotlib.pyplot as plt
 from ReportGenerator import Report_Generator
+
+# Directory this script lives in, used to locate bundled data files
+# (MAC.CSV, Discover.txt) regardless of the current working directory.
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 DiscoverLogo = """
 
@@ -65,7 +68,7 @@ class Discover:
         self.NetworkInterface = NetworkInterface
         self.MACsite = MACsite or "https://macvendorlookup.com/api/v2/"
         self.private_IPv4 = None
-        self.mac_vendor_data = self.read_mac_vendor_csv("/Project/MAC.CSV") # Specify path of MAC.CSV
+        self.mac_vendor_data = self.read_mac_vendor_csv(os.path.join(BASE_DIR, "MAC.CSV"))
         self.network_graph = nx.Graph()
              
         self.DiscoveredData = []
@@ -123,16 +126,18 @@ class Discover:
                             company_info = data[0]
                             company_name = company_info.get('company', 'Unknown')
                             return company_name + " from MacVendorLookup API"
-                        elif response.status_code == 204:
-                            return "No vendor information available - 204"
                         else:
-                            return f"Error: {response.status_code}"
+                            return "No vendor information available"
+                    elif response.status_code == 204:
+                        return "No vendor information available - 204"
                     else:
                         return f"Error: {response.status_code}"
                 else:
                     return "Unknown"
-        except requests.exceptions.RequestException as e:
-            return f"Error while getting vendor from URL"
+        except requests.exceptions.RequestException:
+            return "Error while getting vendor from URL"
+        except (ValueError, IndexError, KeyError):
+            return "Error parsing vendor response"
 
 
     def change_mac(self, RandomMAC=False, NetworkInterface=None, MAC=None, Reverse_Mode=False):
@@ -260,7 +265,7 @@ class Discover:
 
         except Exception as e:
             print(f"[!] An error occurred: {e}")
-            return None, None, None, None, None, None, None, None, None, None
+            return None
 
 
     def ARP_DiscoverHosts(self, maxHostgroup=5, verbose=False, mapping=False, save_to_file=False):
@@ -335,14 +340,14 @@ class Discover:
             timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
             for decimal_ip in range(int(self.NetworkIP_CiderIPv4.network_address) + 1, int(self.NetworkIP_CiderIPv4.broadcast_address)):
-                if decimal_ip == self.private_IPv4:
+                dotted_ip = socket.inet_ntoa(struct.pack('!L', decimal_ip))
+                if dotted_ip == self.private_IPv4:
                     continue
-                
-                accion = ping + str(decimal_ip)
+
+                accion = ping + dotted_ip
                 output = os.popen(accion).read()
-                
+
                 if 'ttl=64' in output or 'ttl=128' in output:
-                    dotted_ip = socket.inet_ntoa(struct.pack('!L', decimal_ip))
                     self.HostData = {
                         "No.": IPorder,
                         "IP": dotted_ip,
@@ -383,11 +388,15 @@ class Discover:
             
             if verbose==True:
                 print("[>] ICMP - Scanning network for active host...\n")
-            ping_command = f'timeout 0.2 ping -c 1 {target}'
+            # Use a list-form subprocess call (no shell) so a user-supplied
+            # target cannot be used for shell injection.
+            ping_command = ["ping", "-c", "1", "-W", "1", str(target)]
             timestamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-            
+
             for i in range(ping_count):
-                output = os.popen(ping_command).read()
+                result = subprocess.run(ping_command, stdout=subprocess.PIPE,
+                                        stderr=subprocess.PIPE, text=True)
+                output = result.stdout
                 if verbose==True:
                     print(output)
                 if "1 received" in output or "1 packets received" in output:
@@ -531,11 +540,11 @@ class Discover:
             if response:
                 ttl = response[scapy.IP].ttl
                 window = response[scapy.TCP].window
-                for os, signature in os_signatures.items():
+                for os_name, signature in os_signatures.items():
                     if ttl == signature["ttl"] and window == signature["window"]:
                         if verbose:
-                            print(f"[+] OS detected: {os}")
-                        return os
+                            print(f"[+] OS detected: {os_name}")
+                        return os_name
                 if verbose:
                     print("[+] OS not recognized from the signature database.")
             else:
@@ -559,7 +568,7 @@ class EngineDisover(Discover):
         self.MainMenu = {
             "Discover" : lambda: self.DiscoverOptions(FunctionKey="menu"),
             "Help" : self.HelpOptions,
-            "Exit" : lambda: os.abort()
+            "Exit" : lambda: sys.exit(0)
         }
         
 
@@ -634,8 +643,12 @@ class EngineDisover(Discover):
 
 
     def HelpOptions(self):
-        with open("Discover.txt", "r") as HelpRead:
-            print(HelpRead.read())
+        help_path = os.path.join(BASE_DIR, "Discover.txt")
+        try:
+            with open(help_path, "r") as HelpRead:
+                print(HelpRead.read())
+        except OSError as e:
+            print(f"[!] Could not open help file {help_path}: {e}")
             
 
     def ViewFunc(self, option):

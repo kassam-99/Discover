@@ -1,50 +1,98 @@
 # Discover
 
-Discover is a Python class designed to facilitate network exploration, analysis, and manipulation tasks. It provides a range of functionalities for tasks such as network scanning, MAC address alteration, and host discovery using ARP and ICMP protocols.
+Discover is a Python-based **network discovery and analysis tool** for a local
+network you own or are authorized to assess. It enumerates active hosts, resolves
+MAC vendors, maps the network, and provides a handful of common diagnostic
+utilities (traceroute, DNS lookup, basic OS fingerprinting) behind an interactive
+menu.
 
-**Key Features:**
+> **Authorized use only.** This tool sends ARP/ICMP/TCP probes and can change
+> your interface's MAC address. Only run it against networks and hosts you own or
+> have explicit written permission to test. Unauthorized scanning may be illegal
+> in your jurisdiction. You are solely responsible for how you use it.
 
-1. **Network Data Retrieval:** Retrieve network data including private IP addresses, subnet masks, and network interfaces.
-2. **MAC Address Manipulation:** Change MAC addresses of network interfaces, either randomly or specified.
-3. **Host Discovery Methods:** Discover hosts using ARP or ICMP protocols, with options for maximum host groups, verbosity, and mapping.
-4. **Traceroute and DNS Lookup:** Perform traceroute to trace the route to a destination IP address and perform DNS lookup for domain names.
-5. **OS Fingerprinting:** Perform OS fingerprinting on target IP addresses to identify the operating system.
-6. **User-Friendly Menus:** Utilize user-friendly menus and input prompts for selecting and executing specific tasks.
-7. **Error Handling:** Includes error handling mechanisms to handle unexpected errors gracefully.
-8. **Customization:** Customize parameters such as verbosity and file saving options.
+## Features
 
+1. **Network data retrieval** — private/public IPv4, subnet mask, CIDR,
+   broadcast, usable host range, interface, and MAC address.
+2. **MAC address manipulation** — set a random or specified MAC on an interface,
+   and revert to the original.
+3. **Host discovery** — ARP scan and ICMP (ping) sweep of the local subnet, plus
+   single-host ICMP probing.
+4. **MAC vendor lookup** — offline via the bundled `MAC.CSV`, with an optional
+   fallback to the macvendorlookup.com API.
+5. **Network mapping** — renders a graph of discovered hosts with `networkx` /
+   `matplotlib`.
+6. **Diagnostics** — traceroute, DNS lookup, and TTL/window-based OS
+   fingerprinting.
+7. **Reporting** — export results to CSV, TXT, or JSON via `ReportGenerator`.
 
-**EngineDiscover Subclass:**
+## Requirements
 
-The `EngineDiscover` subclass enhances functionality with additional options and refined user input handling. It provides an interactive menu for users to select and execute specific tasks seamlessly.
+- Python 3.8+
+- Linux (uses `ifconfig`, `ping`, `curl`, and `netifaces`; behavior on other
+  platforms is untested)
+- Third-party packages listed in `requirements.txt`:
+  `matplotlib`, `networkx`, `requests`, `scapy`, `netifaces`
 
+## Setup
 
-**Usage:**
+```bash
+git clone https://github.com/kassam-99/Discover.git
+cd Discover
+pip install -r requirements.txt
+```
 
-The class can be utilized for various network exploration and analysis tasks, offering flexibility and ease of use. It is suitable for both beginner and advanced users seeking to analyze and manipulate network data effectively.
+## Privileges
 
+Raw packet operations (ARP scanning, traceroute, OS fingerprinting via scapy)
+and changing a MAC address require **root/administrator privileges**. Run with
+`sudo` when using those features:
 
-**Contributing:**
+```bash
+sudo python Discover.py
+```
 
-Contributions, bug reports, and feature requests are welcome! Feel free to fork the repository, make your changes, and submit a pull request.
+Network data retrieval, DNS lookup, and ICMP host checks generally work without
+elevated privileges.
 
+## Usage
 
+Run the interactive menu:
 
-### Getting Started
+```bash
+python Discover.py
+```
 
-Clone the repository.
-    
-    git clone https://github.com/kassam-99/Discover.git
+You will be presented with a top-level menu (Discover / Help / Exit). Selecting
+**Discover** opens a submenu of the actions above; each action prompts for its
+parameters (with sensible defaults). The bundled `MAC.CSV` and `Discover.txt`
+files are located relative to the script, so the tool can be run from any working
+directory.
 
+### Programmatic use
 
-Install dependencies
+The `Discover` class can also be imported and used directly:
 
-    pip install -r requirements.txt
+```python
+from Discover import Discover
 
+d = Discover()
+d.GetNetworkData(PrintDetails=True)
+d.ARP_DiscoverHosts(maxHostgroup=10, verbose=True, save_to_file=True)
+```
 
-### Usage Examples
+## Files
 
+| File                 | Purpose                                             |
+| -------------------- | --------------------------------------------------- |
+| `Discover.py`        | Main tool and interactive engine.                   |
+| `ReportGenerator.py` | CSV / TXT / JSON report generation.                 |
+| `MAC.CSV`            | Offline MAC-prefix to vendor lookup table.          |
+| `Discover.txt`       | Long-form help / method reference.                  |
+| `requirements.txt`   | Third-party dependencies.                           |
 
-    cd Discover
+## Contributing
 
-    python Discover.py
+Contributions, bug reports, and feature requests are welcome. Fork the
+repository, make your changes, and open a pull request.
