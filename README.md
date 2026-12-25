@@ -65,6 +65,27 @@ flowchart TD
 - Third-party packages listed in `requirements.txt`:
   `matplotlib`, `networkx`, `requests`, `scapy`, `netifaces`
 
+## Hardware
+
+One Linux machine with a wired or Wi-Fi network card is enough. ARP discovery reaches the hosts in the same subnet, not the ones behind the router.
+
+![Discover lab setup](docs/lab_setup.png)
+
+### Parts
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="50%"><img src="docs/components/switch.jpg" width="250" alt="8-port Ethernet switch (Netgear GS108)"><br><b>Ethernet switch</b><br>Connects the hosts of the subnet</td>
+    <td align="center" valign="top" width="50%"><img src="docs/components/router.jpg" width="250" alt="Wi-Fi router (TP-Link AX1500)"><br><b>Wi-Fi router</b><br>Gateway. ARP stops here</td>
+  </tr>
+</table>
+
+The photos show the type of part, not this exact build. Credits: [docs/CREDITS.md](docs/CREDITS.md).
+
+### Schematic
+
+![Ethernet connection of the scanning host](docs/schematic_network.svg)
+
 ## Setup
 
 ```bash
